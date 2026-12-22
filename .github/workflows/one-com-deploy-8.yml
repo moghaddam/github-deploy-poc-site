@@ -1,0 +1,39 @@
+# Added by one.com. It builds this site on every push and hands the build output to one.com,
+# which deploys it. A change to this file can stop the deployment.
+name: one.com deploy
+
+on:
+  push:
+    branches:
+      - 'main'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Export repository variables
+        env:
+          REPOSITORY_VARIABLES: ${{ toJSON(vars) }}
+        run: |
+          delimiter="ONE_COM_$(openssl rand -hex 16)"
+          jq --raw-output --arg delimiter "$delimiter" \
+            'to_entries[] | "\(.key)<<\($delimiter)\n\(.value)\n\($delimiter)"' \
+            <<< "$REPOSITORY_VARIABLES" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: 'npm install'
+      - name: Build
+        run: 'npm run build'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: 'dist'
+          retention-days: 3
+          if-no-files-found: error
